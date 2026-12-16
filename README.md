@@ -2,7 +2,7 @@
 
 A pixel-art horror stacking game for desktop and mobile. Drop the bodies, build the tower, beat the record.
 
-**▶ Play: https://y2kmahz.github.io/grave-shift/**
+**▶ Play: https://y2kmahz.github.io/Grave-Shift/**
 
 18+ (dark horror themes)
 
