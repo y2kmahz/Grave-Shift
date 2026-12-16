@@ -34,7 +34,7 @@ let pulse=0,W=250,H=400,TOPY=240,TX=125,k=3,PY=24,L=142;const BH=12;
 const SK=['#d9b8a0','#c99a7c','#a06f50','#7d543b','#e6cdb8'],TOPS=['#3b4a63','#6b5a47','#6e2c2c','#4a5a45','#8a8a86','#2c2f38'],PANTS=['#2c3a52','#3b3328','#1f2229','#5a4a38'],HAIR=['#2a1c14','#5a3a1e','#14110f','#b9a17a','#7a7a7a'];
 let best=0,db=null,records=[],ac,master,muted=false,step=0,when=0;
 try{best=+localStorage.getItem('graveBest')||0}catch(e){}
-let lives=3,banner=null,st='menu',pieces,fall,hang,ph,cam,score,combo,t=0,wait,shake,fx,pops,endT,flashT=0,nextFlash=6,crow=null,nextCrow=4,last=performance.now();
+let token='',online=false,pending=null,lives=3,banner=null,st='menu',pieces,fall,hang,ph,cam,score,combo,t=0,wait,shake,fx,pops,endT,flashT=0,nextFlash=6,crow=null,nextCrow=4,last=performance.now();
 function resize(){
  const vw=innerWidth,vh=innerHeight,asp=vw/vh;
  const big=vw>=900&&vh>=600;
@@ -70,7 +70,6 @@ setInterval(music,50);
 $('mute').onclick=()=>{wake();muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 /* ---------- scores ---------- */
-let token='',online=false,pending=null;
 function render(){
  $('top').replaceChildren(...records.map(r=>{const li=document.createElement('li');li.textContent=r.name+' - '+r.score;return li}));
  if(!records.length){const li=document.createElement('li');li.textContent=online?'No scores yet. Be the first!':'Leaderboard is offline';$('top').append(li)}
@@ -166,8 +165,9 @@ function release(){
 }
 function land(dx,tx,n){
  const perfect=n>0&&Math.abs(dx)<=4,px=perfect?tx:fall.x;
+ const gold=n%8===7;
  pieces.push({x:px-sway(n),sd:fall.seed,fl:fall.fl,sq:1,gold});
- combo=perfect?combo+1:0;const gold=n%8===7,pts=(1+(perfect?Math.min(combo,6):0))*(gold?2:1);
+ combo=perfect?combo+1:0;const pts=(1+(perfect?Math.min(combo,6):0))*(gold?2:1);
  if(perfect&&combo%5===0&&lives<3){lives++;banner={s:'+1 LIFE',l:1.6}}
  if((n+1)%10===0)banner={s:'FLOOR '+(n+1)+['  MIDNIGHT','  WITCHING HOUR','  BLOOD MOON'][Math.min(2,(n+1)/10-1)],l:1.8};score+=pts;
  pops.push({s:perfect?(combo>1?`PERFECT x${combo}`:'PERFECT'):'+'+pts,x:px,y:-n*BH-16,l:1,c:perfect?'#ffcf5c':'#fff'});
