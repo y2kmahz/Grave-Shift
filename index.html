@@ -187,7 +187,7 @@ function over(){
  if(score>best){best=score;try{localStorage.setItem('graveBest',best)}catch(e){}}
  souls+=placed;try{localStorage.setItem("graveSouls",souls)}catch(e){}
  const s0=score,n0=placed,tk=token;
- load().then(()=>{if(st!=='over'||!online||!tk||s0<1||(records.length>=10&&s0<=records[9].score))return;pending={score:s0,floors:n0,token:tk};try{$('n').value=localStorage.getItem('graveName')||''}catch(e){}$('f').hidden=false;$('panel').hidden=false});
+ load().then(()=>{if(st!=='over'||!online||!tk||s0<1||(records.length&&s0<=records[0].score))return;pending={score:s0,floors:n0,token:tk};try{$('n').value=localStorage.getItem('graveName')||''}catch(e){}$('f').hidden=false;$('panel').hidden=false});
 }
 function start(){closePanel();reset();st='play';api('?a=start').then(j=>token=j.token).catch(()=>{})}
 function tap(){
