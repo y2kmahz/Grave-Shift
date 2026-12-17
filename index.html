@@ -11,8 +11,9 @@
 :root{box-sizing:border-box;color-scheme:dark;height:100%;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 html,body{margin:0;height:100%}
 body{background:#07030f;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Press Start 2P",monospace;color:#eee8ff;overflow:hidden}
-canvas{width:100%;height:calc(100% - 56px);display:block;image-rendering:pixelated}
-.ico{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom,0px));width:44px;height:44px;border-radius:50%;border:1px solid #35e0e0;background:#1d1240cc;color:#fff;font-size:18px;z-index:5;touch-action:none}
+body{display:flex;flex-direction:column}#bar{display:flex;flex:none;height:56px;align-items:center;justify-content:center;gap:28px}
+canvas{width:100%;flex:1 1 0;height:0;min-height:0;display:block;image-rendering:pixelated}
+.ico{width:44px;height:44px;border-radius:50%;border:1px solid #35e0e0;background:#1d1240cc;color:#fff;font-size:18px;z-index:5;touch-action:none}
 #mute{left:10px}#rec{right:10px;border-color:#ff3d8b}
 #panel{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:14px;right:14px;max-height:75%;overflow:auto;max-width:min(420px,calc(100vw - 28px));margin:0 auto;background:#140c2cf5;border:2px solid #ff3d8b;padding:14px;font-size:10px;line-height:2;z-index:6}
 #panel[hidden],#f[hidden]{display:none}
@@ -24,8 +25,8 @@ li{unicode-bidi:plaintext}button:focus-visible,input:focus-visible{outline:2px s
 </head>
 <body>
 <canvas id="c" width="720" height="1200"></canvas>
-<button class="ico" id="mute" aria-label="Music on or off">🔊</button>
-<button class="ico" id="rec" aria-label="High scores">🏆</button>
+<div id="bar"><button class="ico" id="mute" aria-label="Music on or off">🔊</button>
+<button class="ico" id="rec" aria-label="High scores">🏆</button></div>
 <div id="panel" hidden><b>HIGH SCORES</b><div id="where"></div><ol id="top"></ol>
 <form id="f" hidden><div>New record! Add your name:</div><input id="n" maxlength="14" placeholder="NAME" required> <button class="go">SAVE</button> <button type="button" class="go" id="skip" style="background:#3a2a5a">SKIP</button></form><div id="msg"></div></div>
 <script>
@@ -69,7 +70,7 @@ function music(){
  }
 }
 setInterval(music,50);
-$('mute').onclick=()=>{wake();muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+$('mute').onclick=()=>{$('mute').blur();wake();muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 /* ---------- scores ---------- */
 function render(){
@@ -105,7 +106,7 @@ if(!SB_URL||!SB_KEY)$('where').textContent='on this device';
 load();setInterval(()=>{if(st!=='play')load()},30000);
 const closePanel=()=>{$('f').hidden=true;$('panel').hidden=true;$('msg').textContent=''};
 $('skip').onclick=closePanel;
-$('rec').onclick=()=>{if(st==='play')return;$('panel').hidden=!$('panel').hidden;load()};
+$('rec').onclick=()=>{$('rec').blur();if(st==='play')return;$('panel').hidden=!$('panel').hidden;load()};
 $('f').onsubmit=async e=>{
  e.preventDefault();const name=$('n').value.trim(),b=e.submitter;if(!name||!pending)return;
  if(b)b.disabled=true;try{localStorage.setItem('graveName',name)}catch(x){}
@@ -191,13 +192,13 @@ function over(){
 function start(){closePanel();reset();st='play';api('?a=start').then(j=>token=j.token).catch(()=>{})}
 function tap(){
  wake();
- if(!$('panel').hidden)return;
+ if(!$('panel').hidden){if(!$('f').hidden)return;closePanel()}
  if(st==='menu')start();
  else if(st==='play'){if(hang!==null&&!fall)release()}
  else if(st==='over'&&endT>.9)start();
 }
-document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.ico,#panel'))return;e.preventDefault();tap()});
-addEventListener('keydown',e=>{if(/INPUT|BUTTON/.test(e.target.tagName))return;if(e.code==='Escape')closePanel();if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)tap()}});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.ico,#panel'))return;e.preventDefault();focus();tap()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||(e.target.closest&&e.target.closest('#panel')))return;if(e.code==='Space'&&e.target.blur)e.target.blur();if(e.code==='Escape')closePanel();if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)tap()}});
 function update(dt){
  t+=dt;pulse=Math.max(0,pulse-dt*3);shake=Math.max(0,shake-dt);flashT-=dt;nextFlash-=dt;nextCrow-=dt;
  if(nextFlash<=0){flashT=.22;nextFlash=9+Math.random()*10;setTimeout(thunder,500)}
