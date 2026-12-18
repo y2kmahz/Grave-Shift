@@ -28,14 +28,14 @@ li{unicode-bidi:plaintext}button:focus-visible,input:focus-visible{outline:2px s
 <div id="bar"><button class="ico" id="mute" aria-label="Music on or off">🔊</button>
 <button class="ico" id="rec" aria-label="High scores">🏆</button></div>
 <div id="panel" hidden><b>HIGH SCORES</b><div id="where"></div><ol id="top"></ol>
-<form id="f" hidden><div>New record! Add your name:</div><input id="n" maxlength="14" placeholder="NAME" required> <button class="go">SAVE</button> <button type="button" class="go" id="skip" style="background:#3a2a5a">SKIP</button></form><div id="msg"></div></div>
+<form id="f" hidden><div>New record! Add your name:</div><input id="n" maxlength="20" placeholder="NAME" required> <button class="go">SAVE</button> <button type="button" class="go" id="skip" style="background:#3a2a5a">SKIP</button></form><div id="msg"></div></div>
 <script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
 let pulse=0,W=250,H=400,TOPY=240,TX=125,k=3,PY=24,L=142;const BH=17;
 const SK=['#d9b8a0','#c99a7c','#a06f50','#7d543b','#e6cdb8'],TOPS=['#3b4a63','#6b5a47','#6e2c2c','#4a5a45','#8a8a86','#2c2f38'],PANTS=['#2c3a52','#3b3328','#1f2229','#5a4a38'],HAIR=['#2a1c14','#5a3a1e','#14110f','#b9a17a','#7a7a7a'];
 let best=0,db=null,records=[],ac,master,muted=false,step=0,when=0;
 try{best=+localStorage.getItem('graveBest')||0}catch(e){}
-let placed=0,slow=0,souls=0,token='',online=false,pending=null,lives=3,banner=null,st='menu',pieces,fall,hang,ph,cam,score,combo,t=0,wait,shake,fx,pops,endT,flashT=0,nextFlash=6,crow=null,nextCrow=4,last=performance.now();
+let pendingSubmission=null,placed=0,slow=0,souls=0,online=false,lives=3,banner=null,st='menu',pieces,fall,hang,ph,cam,score,combo,t=0,wait,shake,fx,pops,endT,flashT=0,nextFlash=6,crow=null,nextCrow=4,last=performance.now();
 function resize(){
  const vw=c.clientWidth||innerWidth,vh=c.clientHeight||innerHeight-56,asp=vw/vh;
  const big=vw>=900&&vh>=600;
@@ -45,7 +45,7 @@ function resize(){
  TX=Math.round(W/2);TOPY=H-80;PY=Math.max(24,TOPY-L-155);
 }
 let corpses=[];
-function reset(){corpses=[];placed=0;slow=0;lives=3;banner=null;pending=null;token="";$("msg").textContent="";pieces=[];fall=null;ph=0;cam=TOPY;score=0;combo=0;wait=0;shake=0;fx=[];pops=[];endT=0;hang=Math.floor(Math.random()*99);if(!$('f').hidden)$('panel').hidden=true;$('f').hidden=true}
+function reset(){corpses=[];placed=0;slow=0;lives=3;banner=null;pendingSubmission=null;$("msg").textContent="";pieces=[];fall=null;ph=0;cam=TOPY;score=0;combo=0;wait=0;shake=0;fx=[];pops=[];endT=0;hang=Math.floor(Math.random()*99);if(!$('f').hidden)$('panel').hidden=true;$('f').hidden=true}
 resize();reset();addEventListener('resize',()=>{const ox=TX;resize();for(const p of pieces)p.x+=TX-ox;for(const p of corpses)p.x+=TX-ox;if(fall)fall.x+=TX-ox;cam=TOPY+pieces.length*BH});
 const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
 const hash=q=>{const v=Math.sin(q*127.1+311.7)*43758.5453;return v-Math.floor(v)};
@@ -73,47 +73,197 @@ setInterval(music,50);
 $('mute').onclick=()=>{$('mute').blur();wake();muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 /* ---------- scores ---------- */
-function render(){
- $('top').replaceChildren(...records.map(r=>{const li=document.createElement('li');li.textContent=r.name+' - '+r.score;return li}));
- if(!records.length){const li=document.createElement('li');li.textContent=online?'No scores yet. Be the first!':'Leaderboard is offline';$('top').append(li)}
-}
-/* Supabase: put your two values between the quotes */
-const SB_URL='https://gyxyzetokcvneoxifagw.supabase.co';
-const SB_KEY='sb_publishable_ixkRjwN9WTt1M3WOyOVe9g_RGYUPChZ';
-async function localApi(q,body){
- if(q==='?a=start')return{token:'local'};
- let top=records;try{const v=JSON.parse(localStorage.getItem('graveTop')||'[]');if(Array.isArray(v))top=v}catch(e){}
- if(!body)return{top};
- const same=r=>r.name.toLowerCase()===body.name.toLowerCase(),old=top.find(same);
- if(old)old.score=Math.max(old.score,body.score);else top.push({name:body.name,score:body.score});
- top=top.sort((a,b)=>b.score-a.score).slice(0,10);
- try{localStorage.setItem('graveTop',JSON.stringify(top))}catch(e){throw Error('storage is blocked')}
- return{top,rank:top.findIndex(same)+1};
-}
-async function sb(path,body){
- const h={apikey:SB_KEY,'Content-Type':'application/json'};
- const r=await fetch(SB_URL.replace(/\/+$/,'')+'/rest/v1/'+path,body?{method:'POST',headers:h,body:JSON.stringify(body)}:{headers:h,cache:'no-store'});
- const j=await r.json();if(!r.ok)throw Error(j.message||'server error');return j;
-}
-async function api(q,body){
- if(!SB_URL||!SB_KEY)return localApi(q,body);
- if(q==='?a=start')return{token:'online'};
- const rank=body?await sb('rpc/submit_score',{p_name:body.name,p_score:body.score,p_floors:body.floors}):0;
- return{top:await sb('scores?select=name,score&order=score.desc&limit=10'),rank};
-}
-async function load(){try{records=(await api('?a=top')).top;online=true}catch(e){online=false}render()}
-if(!SB_URL||!SB_KEY)$('where').textContent='on this device';
-load();setInterval(()=>{if(st!=='play')load()},30000);
-const closePanel=()=>{$('f').hidden=true;$('panel').hidden=true;$('msg').textContent=''};
-$('skip').onclick=closePanel;
-$('rec').onclick=()=>{$('rec').blur();if(st==='play')return;$('panel').hidden=!$('panel').hidden;load()};
-$('f').onsubmit=async e=>{
- e.preventDefault();const name=$('n').value.trim(),b=e.submitter;if(!name||!pending)return;
- if(b)b.disabled=true;try{localStorage.setItem('graveName',name)}catch(x){}
- try{const j=await api('?a=save',{...pending,name});records=j.top;online=true;pending=null;render();$('f').hidden=true;$('msg').textContent='Saved! Your rank: #'+j.rank}
- catch(x){$('msg').textContent='Not saved: '+(x.message||'network error')}
- if(b)b.disabled=false;
+/* Shared KipzApp leaderboard (same backend, player id and nickname as Limit Rush). Only GAME_ID differs. */
+const SUPABASE_URL = 'https://fpgbmuiynmffuxyvpasb.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_uwiziHfvo1ohW8SzKqM9UA_mjhuzBvv';
+const GAME_ID = 'grave-shift';
+const GLOBAL_FETCH_TIMEOUT = 4000;   // ms, global record lookup
+const SUBMIT_TIMEOUT = 8000;         // ms, per score-submission attempt
+const SUBMIT_MAX_ATTEMPTS = 3;
+const SUBMIT_RETRY_DELAY = 1500;     // ms, multiplied by the attempt number
+// ==RECORDS_START==
+const store = {
+  get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
+  set(k,v){ try{ localStorage.setItem(k,v); return true }catch(e){ return false } },
+  del(k){ try{ localStorage.removeItem(k) }catch(e){} }
 };
+// Test helper: open the page with ?reset=1 once to clear the saved record, nickname and unsent score (player id is kept).
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('reset') === '1') {
+    ['graveBest','kipzappNickname','gravePendingScore'].forEach(k => store.del(k));
+    best = 0;
+    q.delete('reset');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash);
+  }
+} catch (e) {}
+let playerNickname = store.get('kipzappNickname') || '';
+let playerId = store.get('kipzappPlayerId');
+if (!playerId) {
+  playerId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==='x' ? r : (r&3|8)).toString(16); });
+  store.set('kipzappPlayerId', playerId);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Runs fn(signal) and aborts it after `ms` (covers both headers and body).
+async function withTimeout(fn, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { return await fn(ctrl.signal); }
+  finally { clearTimeout(timer); }
+}
+// Personal record: localStorage key `graveBest`.
+function readPersonalBest() {
+  const stored = Number(store.get('graveBest')) || 0;
+  return Math.max(stored, Number(best) || 0);
+}
+function savePersonalBest(s) { best = s; store.set('graveBest', String(s)); }
+// Global leaderboard: Supabase RPC, game_id 'grave-shift'. Throws on any error/timeout.
+async function fetchLeaderboardRows() {
+  const rows = await withTimeout(async signal => {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_kipzapp_leaderboard`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','apikey':SUPABASE_KEY},
+      body: JSON.stringify({p_game_id: GAME_ID}),
+      signal
+    });
+    if (!response.ok) throw new Error('Leaderboard fetch failed: HTTP ' + response.status);
+    return response.json();
+  }, GLOBAL_FETCH_TIMEOUT);
+  if (!Array.isArray(rows)) throw new Error('Unexpected leaderboard response');
+  return rows;
+}
+const rowScore = it => Number(it && (it.best_score ?? it.score)) || 0;
+// Returns the global best score, or null on any error/timeout.
+async function getGlobalBestScore() {
+  try {
+    const rows = await fetchLeaderboardRows();
+    return rows.reduce((m, it) => Math.max(m, rowScore(it)), 0);
+  } catch (error) {
+    console.error('Global record check failed:', error);
+    return null;
+  }
+}
+// In-game leaderboard data (top 10). `records` mirrors board.rows for the canvas screens.
+const board = {rows: null, loading: false, error: false};
+let boardSeq = 0;
+async function loadBoard() {
+  const seq = ++boardSeq;
+  board.loading = true; board.error = false; render();
+  try {
+    const rows = await fetchLeaderboardRows();
+    if (seq !== boardSeq) return;
+    board.rows = rows.map(it => {
+      const name = String(it.nickname ?? it.player_name ?? it.name ?? it.display_name ?? 'PLAYER');
+      return {name, score: rowScore(it), me: (it.player_id != null && it.player_id === playerId) || (!!playerNickname && name === playerNickname)};
+    }).filter(r => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 10);
+  } catch (error) {
+    if (seq !== boardSeq) return;
+    console.error('Leaderboard load failed:', error);
+    board.error = true;
+  } finally { if (seq === boardSeq) { board.loading = false; render(); } }
+}
+// Score submission: each run id is sent at most once (while sending or after success).
+const submitState = new Map(); // runId -> 'sending' | 'done' | 'failed'
+function readPending() { try { return JSON.parse(store.get('gravePendingScore')) || null } catch(e){ return null } }
+function savePending(s) { const p = readPending(); store.set('gravePendingScore', JSON.stringify({score: Math.max(s, p && p.score || 0)})); }
+async function submitScore(finalScore, runId) {
+  if (!playerNickname || !(finalScore > 0)) return false;
+  const st = submitState.get(runId);
+  if (st === 'sending' || st === 'done') return st === 'done';
+  submitState.set(runId, 'sending');
+  for (let attempt = 1; attempt <= SUBMIT_MAX_ATTEMPTS; attempt++) {
+    let retryable = true;
+    try {
+      const res = await withTimeout(async signal => {
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/submit-score`, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json','apikey':SUPABASE_KEY},
+          body: JSON.stringify({game_id:GAME_ID, player_id:playerId, nickname:playerNickname, score:finalScore}),
+          signal
+        });
+        return {ok: response.ok, status: response.status, text: response.ok ? '' : await response.text()};
+      }, SUBMIT_TIMEOUT);
+      if (res.ok) {
+        submitState.set(runId, 'done');
+        const p = readPending(); if (p && p.score <= finalScore) store.del('gravePendingScore');
+        try { if (typeof onScoreSubmitted === 'function') onScoreSubmitted(runId); } catch (e) { console.error(e); }
+        return true;
+      }
+      console.error('Leaderboard error (attempt ' + attempt + '):', res.status, res.text);
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) retryable = false;
+    } catch (error) {
+      console.error('Score submission failed (attempt ' + attempt + '):', error);
+    }
+    if (!retryable || attempt === SUBMIT_MAX_ATTEMPTS) break;
+    await sleep(SUBMIT_RETRY_DELAY * attempt);
+  }
+  submitState.set(runId, 'failed');
+  savePending(finalScore);   // kept so it can be retried later (online event / next run / next load)
+  return false;
+}
+// Retry a previously failed submission (never the same one while it is still sending).
+async function retryPendingScore() {
+  const p = readPending();
+  if (!p || !playerNickname || !(p.score > 0)) return false;
+  if (submitState.get('pending') === 'sending') return false;
+  submitState.delete('pending');
+  return submitScore(p.score, 'pending');
+}
+// pendingSubmission ({score, runId} waiting for a nickname) is declared with the game state at the top
+document.getElementById('f').addEventListener('submit', function(e){
+  e.preventDefault();
+  const input = $('n');
+  const name = input.value.trim().slice(0,20);
+  if (!name || !pendingSubmission) return;
+  playerNickname = name;
+  store.set('kipzappNickname', playerNickname);
+  $('f').hidden = true;
+  const {score: s, runId} = pendingSubmission;
+  pendingSubmission = null;
+  $('msg').textContent = 'Saving...';
+  submitScore(s, runId).then(ok => {
+    if (!$('panel').hidden) $('msg').textContent = ok ? 'Saved!' : 'Saved on this device. Will retry when online.';
+  });
+});
+// Called once per game over. Decides whether it is a record and submits / asks for a name.
+async function handleRecord(finalScore, runId, isStale) {
+  const personalRecord = finalScore > readPersonalBest();
+  let record = personalRecord, why = 'personal';
+  if (personalRecord) {
+    savePersonalBest(finalScore);      // saved immediately; never waits on the network
+  } else {
+    const globalBest = await getGlobalBestScore();   // null on error/timeout -> not a record
+    if (globalBest !== null && finalScore > globalBest) { record = true; why = 'global'; }
+  }
+  if (!record) return {record:false};
+  if (playerNickname) { submitScore(finalScore, runId); return {record:true, why, action:'auto-submit'}; }
+  if (isStale()) { console.warn('Record not submitted: a new run started before a nickname was entered.'); return {record:true, why, action:'skipped'}; }
+  pendingSubmission = {score: finalScore, runId};
+  const input = $('n');
+  input.value = '';
+  $('msg').textContent = '';
+  $('f').hidden = false; $('panel').hidden = false;
+  setTimeout(() => input.focus(), 0);
+  return {record:true, why, action:'ask-name'};
+}
+// ==RECORDS_END==
+addEventListener('online', () => { retryPendingScore(); });
+setTimeout(() => { retryPendingScore(); }, 3000);
+/* After a successful submission, refresh the shared leaderboard. */
+function onScoreSubmitted(runId){ loadBoard(); }
+/* Panel + canvas lists render from the shared board (no local/fake scores). */
+function render(){
+ records=board.rows||[];online=!!board.rows&&!board.error;
+ const li=t2=>{const e=document.createElement('li');e.textContent=t2;return e};
+ $('where').textContent=board.error&&board.rows?'Could not refresh scores':'';
+ if(!records.length){$('top').replaceChildren(li(board.loading?'Loading...':board.error?'Cannot load scores':'No scores yet. Be the first!'));return}
+ $('top').replaceChildren(...records.map(r=>{const e=li(r.name+' - '+r.score);if(r.me)e.style.color='#ffcf5c';return e}));
+}
+loadBoard();setInterval(()=>{if(st!=='play')loadBoard()},30000);
+const closePanel=()=>{$('f').hidden=true;$('panel').hidden=true;$('msg').textContent='';pendingSubmission=null};
+$('skip').onclick=closePanel;
+$('rec').onclick=()=>{$('rec').blur();if(st==='play')return;$('panel').hidden=!$('panel').hidden;loadBoard()};
 /* ---------- game ---------- */
 function mix(a,b,f){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*f).toString(16).padStart(2,'0')).join('')}
 function vg(x0,y0,x1,y1,c){const q=g.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,mix(c,'#ffffff',.2));q.addColorStop(.45,c);q.addColorStop(1,mix(c,'#000000',.45));return q}
@@ -182,14 +332,16 @@ function land(dx,tx,n){
  shake=perfect?.08:.14;pulse=1;fx.push({x:px,y:-n*BH,r:2,l:.45,ring:1,c:perfect?'#ffcf5c':'#9a8fb8'});wait=.35;fall=null;
  if(perfect)sfx('triangle',660+combo*90,990+combo*90,.25,.18);sfx('sine',140,40,.18,.6);
 }
+let runCount=0;
 function over(){
  st='over';endT=0;shake=.4;sfx('sawtooth',300,50,.5,.2);
- if(score>best){best=score;try{localStorage.setItem('graveBest',best)}catch(e){}}
  souls+=placed;try{localStorage.setItem("graveSouls",souls)}catch(e){}
- const s0=score,n0=placed,tk=token;
- load().then(()=>{if(st!=='over'||!online||!tk||s0<1||(records.length&&s0<=records[0].score))return;pending={score:s0,floors:n0,token:tk};try{$('n').value=localStorage.getItem('graveName')||''}catch(e){}$('f').hidden=false;$('panel').hidden=false});
+ const runId=++runCount,finalScore=score;
+ const isStale=()=>st!=='over'||runCount!==runId;
+ retryPendingScore();loadBoard();
+ handleRecord(finalScore,runId,isStale).catch(error=>console.error('Record handling failed:',error));
 }
-function start(){closePanel();reset();st='play';api('?a=start').then(j=>token=j.token).catch(()=>{})}
+function start(){closePanel();reset();st='play'}
 function tap(){
  wake();
  if(!$('panel').hidden){if(!$('f').hidden)return;closePanel()}
@@ -314,7 +466,7 @@ function draw(){
   if(top)text('#1 '+String(top.name).slice(0,12).toUpperCase()+'  '+top.score,W/2,y+112,7,'#ffcf5c')}
  if(st==='over'){const y0=Math.round(H*.2);g.fillStyle='rgba(8,3,20,.78)';g.fillRect(0,y0,W,290);text('THE TOWER FELL',W/2,y0+40,11,'#e84a5a');text('SCORE '+score,W/2,y0+75,10,'#fff');text(score>=best&&score>0?'NEW BEST!':'BEST '+best,W/2,y0+98,8,'#ffcf5c');
   if(endT>.9){g.globalAlpha=.5+.5*Math.sin(t*5);text('TAP TO RETRY',W/2,y0+130,7,'#fff');g.globalAlpha=1}
-  text('TOP PLAYERS',W/2,y0+160,6,'#ffcf5c');rank(y0+260);records.slice(0,5).forEach((r2,i)=>text((i+1)+'. '+String(r2.name).slice(0,12).toUpperCase()+'  '+r2.score,W/2,y0+180+i*14,6,'#fff'));if(!records.length)text(online?'NO SCORES YET':'LEADERBOARD OFFLINE',W/2,y0+190,6,'#9a8fb8')}
+  text('TOP PLAYERS',W/2,y0+160,6,'#ffcf5c');rank(y0+260);records.slice(0,5).forEach((r2,i)=>text((i+1)+'. '+String(r2.name).slice(0,12).toUpperCase()+'  '+r2.score,W/2,y0+180+i*14,6,r2.me?'#ffcf5c':'#fff'));if(!records.length)text(online?'NO SCORES YET':'LEADERBOARD OFFLINE',W/2,y0+190,6,'#9a8fb8')}
 }
 function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
